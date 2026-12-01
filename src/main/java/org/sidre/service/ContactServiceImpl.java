@@ -17,6 +17,7 @@ import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @PropertySource(value = "file:${envConfigDir:envConf/default/}search_index.properties")
@@ -82,7 +83,7 @@ public class ContactServiceImpl implements ContactService {
       .onStatus(HttpStatusCode::isError, clientResponse -> Mono.error(new IOException("No successful result from Gitlab API " + clientResponse.statusCode().value())))
       .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>(){})
       .map(json -> json.get("iid"))
-      .filter(iid -> iid != null)
+      .filter(Objects::nonNull)
       .map(String::valueOf)
       .onErrorResume(IOException.class, e -> {
         log.warn(e.getMessage());
