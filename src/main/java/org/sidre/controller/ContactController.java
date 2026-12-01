@@ -7,6 +7,7 @@ import org.sidre.api.ContactControllerApi;
 import org.sidre.dto.ContactRequestDto;
 import org.sidre.service.ContactService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,7 +21,10 @@ public class ContactController implements ContactControllerApi {
   @Override
   public ResponseEntity<Void> contact(ContactRequestDto contactRequest) {
     log.info("Incoming contact request {} {}", contactRequest.getEmail(), contactRequest.getSubject());
-    contactService.createContactRequest(contactRequest.getEmail(), contactRequest.getSubject(), contactRequest.getMessage());
+    boolean success = contactService.createContactRequest(contactRequest.getEmail(), contactRequest.getSubject(), contactRequest.getMessage());
+    if (!success) {
+      return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+    }
     return ResponseEntity.ok().build();
   }
 
