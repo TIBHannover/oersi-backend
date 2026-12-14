@@ -51,8 +51,10 @@ public class ContactServiceImpl implements ContactService {
     boolean success = true;
     if (gitlabServiceDeskEnabled) {
       String issueWebUrl = createGitlabServiceDeskIssue(email, subject, message);
-      success = issueWebUrl != null;
-      if (issueWebUrl != null) {
+      if (issueWebUrl == null) {
+        success = false;
+        message = "Note: failed to create GitLab issue for this support request\n\n" + message;
+      } else {
         message = "Note: support request is handled in GitLab issue " + issueWebUrl + "\n\n" + message;
       }
     }
