@@ -83,7 +83,7 @@ class ContactServiceImplTest {
     when(responseSpec.onStatus(any(), any())).thenReturn(responseSpec);
     when(responseSpec.bodyToMono(any(ParameterizedTypeReference.class)))
       .thenReturn(
-        Mono.just(Map.of("iid", 42)),
+        Mono.just(Map.of("iid", 42, "web_url", "https://gitlab.example.org/support/42")),
         Mono.just(Map.of("id", 1)),
         Mono.just(Map.of("id", 2))
       );

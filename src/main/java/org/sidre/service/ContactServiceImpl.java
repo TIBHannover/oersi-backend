@@ -49,11 +49,17 @@ public class ContactServiceImpl implements ContactService {
       return false;
     }
     boolean success = true;
-    if (mailEnabled) {
-      success = sendEmail(email, subject, message);
-    }
     if (gitlabServiceDeskEnabled) {
-      success = createGitlabServiceDeskIssue(email, subject, message) && success;
+      String issueWebUrl = createGitlabServiceDeskIssue(email, subject, message);
+      if (issueWebUrl == null) {
+        success = false;
+        message = "Note: failed to create GitLab issue for this support request\n\n" + message;
+      } else {
+        message = "Note: support request is handled in GitLab issue " + issueWebUrl + "\n\n" + message;
+      }
+    }
+    if (mailEnabled) {
+      success = sendEmail(email, subject, message) && success;
     }
     return success;
   }
@@ -68,7 +74,7 @@ public class ContactServiceImpl implements ContactService {
     return true;
   }
 
-  private boolean createGitlabServiceDeskIssue(String email, String subject, String message) {
+  private String createGitlabServiceDeskIssue(String email, String subject, String message) {
     var issuesApiUri = UriComponentsBuilder
       .fromUriString(gitlabApiUrl + "/projects/" + gitlabServiceDeskProjectId + "/issues")
       .queryParam("confidential", true)
@@ -76,28 +82,30 @@ public class ContactServiceImpl implements ContactService {
       .queryParam("description", message)
       .queryParam("labels", "support")
       .build().toUri();
-    String issueId = webClient.post()
+    Map<String, Object> issueResponse = webClient.post()
       .uri(issuesApiUri)
       .header("PRIVATE-TOKEN", gitlabToken)
       .retrieve()
       .onStatus(HttpStatusCode::isError, clientResponse -> Mono.error(new IOException("No successful result from Gitlab API " + clientResponse.statusCode().value())))
       .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>(){})
-      .map(json -> json.get("iid"))
-      .filter(Objects::nonNull)
-      .map(String::valueOf)
       .onErrorResume(IOException.class, e -> {
         log.warn(e.getMessage());
         return Mono.empty();
       })
       .block();
+    String issueId = issueResponse == null ? null : Objects.toString(issueResponse.get("iid"), null);
+    String issueWebUrl = issueResponse == null ? null : Objects.toString(issueResponse.get("web_url"), null);
     if (issueId == null) {
       log.warn("Failed to create GitLab service desk issue");
-      return false;
+      return null;
     }
     log.debug("Created issue {}", issueId);
     boolean convertToTicketNoteCreated = createGitlabIssueNote(issueId, "/convert_to_ticket " + email);
     boolean replyNoteCreated = createGitlabIssueNote(issueId, "Hey, thank you for your contact request. We will process your request shortly and will respond as soon as we can.");
-    return convertToTicketNoteCreated && replyNoteCreated;
+    if (!convertToTicketNoteCreated || !replyNoteCreated) {
+      return null;
+    }
+    return issueWebUrl;
   }
 
   private boolean createGitlabIssueNote(String issueId, String note) {
